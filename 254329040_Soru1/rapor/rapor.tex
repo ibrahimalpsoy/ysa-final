@@ -1,0 +1,213 @@
+\documentclass[10.5pt,a4paper]{article}
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{turkish}
+\setmainfont{TeX Gyre Pagella}[Mapping=]
+\usepackage[a4paper,margin=2cm]{geometry}
+\usepackage{graphicx,booktabs,float,caption,enumitem,microtype,fancyhdr,array,xurl}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf,labelsep=period}
+\captionsetup[table]{position=top}
+\setlist{nosep,leftmargin=1.3em}
+\pagestyle{fancy}\fancyhf{}\lhead{\small Yapay Sinir Ağları Final Projesi}\rhead{\small Soru 1: CNN, Transfer Öğrenme ve XAI}\cfoot{\thepage}
+\setlength{\parskip}{3pt}\setlength{\emergencystretch}{3em}
+\renewcommand{\arraystretch}{1.1}
+\graphicspath{{sekiller/}}
+\newcommand{\tab}[1]{\input{tablolar/#1}}
+
+\begin{document}
+\begin{titlepage}
+\centering\vspace*{2.5cm}
+{\Large YAPAY SİNİR AĞLARI DERSİ\\[4pt] FİNAL PROJESİ\par}\vspace{1.5cm}
+{\LARGE\bfseries Soru 1: CNN Nasıl Öğreniyor?\\[6pt]\Large ResNet-18 ile Sıfırdan Eğitim, Transfer Öğrenme,\\[4pt] İnce Ayar ve Açıklanabilirlik\par}\vspace{1cm}
+{\large Oxford-IIIT Pet, 8 ırk\par}\vspace{2cm}
+{\large Hazırlayan: İbrahim Alpsoy\\[3pt] Öğrenci No: 254329040\par}\vspace{0.8cm}
+{\large Öğretim Üyesi: Doç. Dr. Gökalp Tulum\par}\vspace{1.2cm}
+\small
+\begin{tabular}{@{}l@{\hspace{8pt}}p{13.5cm}@{}}
+GitHub & \url{https://github.com/ibrahimalpsoy/ysa-final/tree/main/254329040_Soru1}\\
+Google Colab & \url{https://colab.research.google.com/github/ibrahimalpsoy/ysa-final/blob/main/254329040_Soru1/main.ipynb}\\
+Yazılım & Python 3.13, PyTorch 2.16, TorchVision 0.29, scikit-learn 1.9\\
+\end{tabular}
+\vfill {\large Aralık 2026\par}
+\end{titlepage}
+
+\section{Amaç ve araştırma sorusu}
+Bu projede aynı ResNet-18 mimarisini dört farklı şekilde kullandım ve başlangıç ağırlıklarının ve hangi katmanların güncellendiğinin üç şeye etkisine baktım: ırk tahmini başarısı, ağın öğrendiği 512 boyutlu temsil ve modelin görüntüde hayvana odaklanıp odaklanmadığı.
+\begin{itemize}
+\item \textbf{1A:} Rastgele başlatılmış ResNet-18, tüm ağ sıfırdan eğitiliyor.
+\item \textbf{1B:} Hazır ImageNet ağırlıkları (\texttt{IMAGENET1K\_V1}), eğitim yok. 1000 logitten sadece sekiz ırkın logitini alıp softmax uyguluyorum.
+\item \textbf{1C:} Aynı hazır ağ, gövde donuk, sadece yeni bir \texttt{Linear(512, 8)} eğitiliyor.
+\item \textbf{1D:} Aynı tohumdaki 1C'nin en iyi kaydından devam, layer4 ve fc eğitiliyor.
+\end{itemize}
+Bütün kod tek başlangıç noktası olan \texttt{main.ipynb} üzerinden çalışıyor. Asıl fonksiyonlar \texttt{src/} klasöründe, ham sonuçlar \texttt{results/} içinde CSV ve JSON olarak duruyor.
+
+\section{Veri, bölünme ve sızıntı kontrolü}
+Oxford-IIIT Pet veri setinin \texttt{images} ve \texttt{annotations} arşivlerinden 8 ırkı kullandım: Persian, Siamese, beagle, chihuahua, pug, samoyed, pomeranian ve great\_pyrenees. ImageNet indekslerini (283, 284, 162, 151, 254, 258, 259, 257) TorchVision ağırlıklarının \texttt{categories} listesiyle kontrol ettim, sekizi de doğru sınıf adına denk geldi.
+
+\textbf{Bölünme.} \texttt{trainval.txt} içindeki 799 kimliği ırk bazında alfabetik sıraladım. Her ırk için NumPy \texttt{default\_rng(2026)} üretecini yeniden oluşturup listeyi karıştırdım ve ilk 20 kaydı doğrulamaya ayırdım. İlk dağılım 639 eğitim, 160 doğrulama oldu. Testten ön planı boş olan Persian\_259'u çıkardım. Kopya taramasında üç yöntem kullandım: özgün RGB pikseller üzerinden SHA-256, DCT tabanlı algısal özet (Hamming mesafesi 6 ve altı) ve 32x32 gri küçük resimlerde yatay çevrilmiş hali de dahil korelasyon (eşik 0,94). Gruplar arasında tek aday çift çıktı: eğitimdeki great\_pyrenees\_173 ile testteki great\_pyrenees\_89. İkisi aynı fotoğraf olduğu için testi koruyup 173'ü eğitimden çıkardım ve yerine örnek koymadım. Son dağılım \textbf{638 eğitim, 160 doğrulama, 799 test}. Bölünme \texttt{results/split.csv} dosyasında görüntü kimliği, ırk, sınıf kodu, grup ve maske yoluyla kayıtlı.
+
+\begin{table}[H]\centering\small\caption{Veri sızıntısı kontrolü. Her adımın kanıtı depoda ayrı dosya olarak duruyor.}\label{t:sizinti}
+\begin{tabular}{p{2.2cm}p{8.4cm}p{5.2cm}}\toprule
+Ne zaman & Yaptığım kontrol & Kanıt\\\midrule
+Eğitimden önce & Bölünme yönergedeki kuralla kuruldu, 2 kayıt çıkarıldı, gruplar arası kimlik çakışması yok. Artırma ve ölçekleme bölünmeden sonra, sadece eğitimde. EDA sadece eğitim grubunda. & \texttt{split.csv}, \texttt{split\_initial.csv}, \texttt{haric\_tutulanlar.csv}, \texttt{kopya\_adaylari.csv}\\
+Testten önce & Ortanca koşular, en iyi epoch'lar, ağırlıkların SHA-256 özetleri, 80 XAI örneği, bozulma planı ve dolgu rengi kilitlendi, Git'e kaydedildi. & \texttt{config\_locked.json}, "eğitim ve test öncesi kilit" commit'i\\
+Testten sonra & İlk test tahminleri saklandı, sonuçlara bakarak model veya ayar değiştirilmedi. Tek değişiklik (1D seçim kuralı) testten önce yapıldı. & \texttt{tahminler\_test.csv}, \texttt{degisiklik\_gunlugu.md}\\
+Girdi & Dosya adı, klasör, ırk kodu ve maske hiçbir modelde girdi değil. Maske sadece açıklama ölçümünde kullanıldı. & \texttt{src/veri.py}, \texttt{src/egitim.py}\\
+Ön eğitim & Sadece TorchVision \texttt{IMAGENET1K\_V1}. Oxford-IIIT Pet üzerinde ayarlanmış ağırlık kullanılmadı. ImageNet ile olası görüntü örtüşmesi kontrol edilemedi (Bölüm \ref{s:sinir}). & \texttt{config.json}\\
+\bottomrule\end{tabular}\end{table}
+
+\section{Eğitim öncesi veri incelemesi}
+Boyut, renk ve ön plan analizlerinin hepsini sadece 638 eğitim görüntüsünde yaptım. Sınıflar dengeli: her ırkta 79-80 eğitim, 20 doğrulama ve 99-100 test görüntüsü var. Bütün görüntüler RGB.
+
+\textbf{Boyut.} Chihuahua, pomeranian ve pug görüntülerinin medyan genişliği 300 piksel, diğer beş ırkta 500 piksel (Şekil~\ref{f:boyut}). Bu fark ırktan çok görüntülerin toplandığı kaynaktan geliyor gibi görünüyor. Bütün görüntüler 256'ya ölçeklendiği için mutlak boyut modele gitmiyor, ama sıkıştırma ve keskinlik farkı bir kısa yol olarak kalabilir. En-boy oranı çoğunlukla 1,33 civarında.
+
+\textbf{Işık ve renk.} Değerleri 224x224 merkez kırpılmış görüntülerde, [0, 1] ölçeğinde hesapladım. Eğitim kümesinin kanal ortalaması R 0,503, G 0,465, B 0,416 çıktı. Bu değeri sonraki bütün kapatma ve dolgu işlemlerinde kullandım. Persian görüntüleri en parlak ve kırmızımsı, beagle görüntüleri en koyu grup. Kontrast ırklar arasında birbirine yakın (Şekil~\ref{f:renk}).
+
+\textbf{Nesne ve arka plan.} Hayvanın geçerli alana (sınır pikselleri hariç) oranı Persian'da en yüksek (medyan 0,55), beagle ve chihuahua'da en düşük (0,24-0,25). Samoyed ve great\_pyrenees'te arka plan diğerlerinden koyu ve yeşilimsi, yani çoğunlukla dış mekan (Şekil~\ref{f:onplan}).
+
+\textbf{Karışma hipotezi.} Eğitimden önce en çok \textbf{samoyed ile great\_pyrenees} arasında karışma bekledim: ikisi de iri, beyaz, uzun tüylü köpekler, fotoğraf boyutları aynı (500x375) ve arka planları benzer.
+
+\begin{figure}[H]\centering\includegraphics[width=0.78\linewidth]{eda_boyut.png}
+\caption{Eğitim görüntülerinin boyutları ve ırklara göre en-boy oranı (n = 638). Boyutları orijinal JPEG dosyalarından okudum.}\label{f:boyut}\end{figure}
+
+\begin{figure}[H]\centering\includegraphics[width=0.72\linewidth]{eda_renk.png}
+\caption{Irklara göre kanal ortalamaları, parlaklık (gri ortalama) ve kontrast (gri standart sapma). 224x224 kırpılmış eğitim görüntülerinde [0, 1] ölçeğinde hesapladım.}\label{f:renk}\end{figure}
+
+\begin{figure}[H]\centering\includegraphics[width=0.72\linewidth]{eda_onplan.png}
+\caption{Hayvanın geçerli alana oranı (orijinal trimap, sınır = 3 hariç) ve arka plan pikselleri (trimap = 2) ile tüm görüntünün ırk bazında ortalama rengi.}\label{f:onplan}\end{figure}
+
+\section{Yöntem}
+\subsection{Görüntü hazırlama}
+RGB görüntünün kısa kenarını 256 piksele ölçekleyip (bilineer) merkezden 224x224 kırptım. Bu adım deterministik olduğu için bir kez yapıp sonucu uint8 olarak sakladım. Trimap maskesini aynı geometriden en yakın komşu ile geçirdim, böylece 1-2-3 değerleri bozulmadı (Şekil~\ref{f:maske}). Kırpma, eğitimde ön planın ortalama \%11,2'sini kesiyor ve 51 eğitim görüntüsünde ön planın \%30'undan fazlası kayboluyor. Bu oranlar \texttt{kirpma\_kaybi.csv} içinde. Eğitimde her batch'te yatay çevirme (p = 0,5) uyguladım, doğrulama ve testte rastgele dönüşüm yok. Girdileri [0, 1] aralığına taşıyıp dört deneyin hepsinde ImageNet ortalama (0,485 / 0,456 / 0,406) ve sapmasıyla (0,229 / 0,224 / 0,225) standartlaştırdım.
+
+\begin{figure}[H]\centering\includegraphics[width=0.85\linewidth]{maske_kontrol.png}
+\caption{Kırpılmış görüntü ve aynı geometriden en yakın komşu ile geçirilmiş trimap (turuncu hayvan, sarı sınır). Dört farklı ırktan eğitim örneği.}\label{f:maske}\end{figure}
+
+\subsection{Mimari ve dondurma}
+ResNet-18'de 7x7 conv1 ve maxpool'dan sonra her biri 2 BasicBlock içeren dört aşama var. Çıkış boyutları sırasıyla 64x56x56, 128x28x28, 256x14x14 ve 512x7x7. Global ortalama havuzlama 512 değer veriyor, fc bunları sınıf skorlarına çeviriyor (Şekil~\ref{f:mimari}). Ana yolda 17 evrişim var: conv1 ve her BasicBlock'ta 2 evrişim. layer2, layer3 ve layer4'ün ilk bloğundaki 1x1 projeksiyon (downsample) evrişimlerini ana yola saymadım. Bu sayımla layer4, 17 evrişimin 4'ünü (\%23,5) içeriyor. Projeksiyonlar sayılsaydı oran 5/20 (\%25) olurdu. Parametre oranı ise bambaşka: layer4 tek başına 8,39 milyon parametre taşıyor, bu yüzden 1D'de güncellenen parametreler toplamın \%75,1'i (Tablo~\ref{t:param}).
+
+\begin{figure}[H]\centering\includegraphics[width=\linewidth]{mimari.png}
+\caption{ResNet-18 blokları, çıkış boyutları ve her deneyde güncellenen kısımlar. Matplotlib ile çizdim, boyutları sıfır girdiyle ileri geçişte okudum.}\label{f:mimari}\end{figure}
+
+\begin{table}[H]\centering\small\caption{Toplam ve eğitilebilir parametre sayıları (\texttt{src/mimari.py}). 1B'de 1000 sınıflı orijinal fc durduğu için toplam daha büyük.}\label{t:param}\tab{parametre}\end{table}
+
+Dondurmayı iki şekilde uyguladım: donuk parametrelerde \texttt{requires\_grad = False} ve donuk modüllerin eval modunda tutulması. 1C'de bütün gövde eval modunda, 1D'de sadece layer4 ve fc train modunda, diğer BatchNorm katmanlarının istatistikleri sabit. Her epoch başında bir fonksiyonla bütün BatchNorm katmanlarının modunu ve parametrelerin \texttt{requires\_grad} değerini kontrol ettim. Eğitim sonunda conv1 ağırlığının, bn1 ve layer3 içindeki bir BatchNorm katmanının \texttt{running\_mean} değerlerinin 1C ve 1D'de birebir aynı kaldığını (\texttt{torch.equal}) gösterdim. layer4 içindeki BatchNorm istatistiği 1D'de değişti, 1C'de değişmedi. Ayrıca 1B ile 1C'nin test özellikleri arasındaki en büyük mutlak fark tam 0 çıktı. Bu da iki deneyde gövdenin ve dönüşümlerin aynı olduğunu doğruluyor.
+
+\subsection{Eğitim planı}
+Planı eğitimden önce yazdım: çapraz entropi, AdamW, batch 32, ağırlık çürümesi 0,0001, en fazla 25 epoch. Öğrenme oranı 1A ve 1C'de 0,001, 1D'de gövde için 0,00001 ve fc için 0,0001. Doğrulama makro F1 değeri 5 epoch iyileşmezse eğitim duruyor ve en iyi doğrulama kaydı saklanıyor. Her deneyi 42, 123 ve 2026 tohumlarıyla aynı bölünmede tekrarladım. Python, NumPy ve PyTorch tohumlarını ve batch sırasını belirleyen üreteci her koşuda ayarladım. 1B deterministik olduğu için bir kez çalıştı.
+
+\textbf{Değişiklik.} İlk ayarda 1D'nin başlangıç noktasını (epoch 0) da seçim adaylarına katmıştım. Üç tohumda da epoch 0 seçildi, yani 1D'nin kaydı 1C ile aynı ağırlıklar oldu ve karşılaştırma anlamsızlaştı. Test verisine hiç bakmadan seçimi sadece 1D'nin kendi epoch'larından yapacak şekilde değiştirip 1D'yi yeniden eğittim. İlk koşuların kayıtları \texttt{results/eski\_1D} klasöründe duruyor.
+
+\textbf{Testten önce kilit.} Eğitimden sonra ortanca koşuları (doğrulama makro F1 değeri ortanca olan tohum: 1A s123, 1C s2026, 1D s2026), ağırlıkların SHA-256 özetlerini, her ırktan tohum 2026 ile seçilen 10 test kimliğini (80 örnek), ara katman örneklerini, bozulma planını ve dolgu rengini \texttt{config\_locked.json} dosyasına yazıp Git'e kaydettim. XAI ve bozulma analizlerinde ortanca koşuları kullandım.
+
+\section{Deneyler ve eğitim sonuçları}
+Tablo~\ref{t:egitim} ve Şekil~\ref{f:egri} eğitim sürecini özetliyor. 1A sıfırdan başladığı için yavaş ve gürültülü öğrendi. Doğrulama F1 değeri 0,28-0,47 arasında kaldı. s42 koşusu 3. epoch'tan sonra iyileşmediği için 8. epoch'ta durdu, s2026 ise 25 epoch'un tamamını kullandı. Eğitim F1 değeri 0,9'a yaklaşırken doğrulama kaybı 2'nin altına inmedi, yani 638 görüntüyle ağ ezberliyor. 1C ilk 2-3 epoch'ta 0,96 doğrulama F1 değerine ulaşıp orada kaldı. 1D'de eğitim F1 değeri 1,0'a çıkarken doğrulama F1 değeri 1C'nin başlangıç değerini geçmedi, doğrulama kaybı ise düşmeye devam etti. 160 doğrulama görüntüsünde bir görüntü F1'i yaklaşık 0,6 puan oynattığı için F1 ile erken durdurma bu farkları ayırt edemiyor.
+
+\begin{table}[H]\centering\small\caption{Koşu bazında en iyi epoch, çalışılan epoch sayısı, en iyi doğrulama makro F1 ve eğitim süresi (\texttt{egitim\_ozeti.csv}). 1D süresi 1C hariç ek süredir.}\label{t:egitim}\tab{egitim}\end{table}
+
+\begin{figure}[H]\centering\includegraphics[width=0.9\linewidth]{egitim_egrileri.png}
+\caption{Her tohumun eğitim ve doğrulama kaybı ile makro F1 eğrileri (\texttt{results/egitim\_kayitlari}). Eğitim F1 artırmalı batch tahminlerinden, doğrulama F1 epoch sonunda eval modunda hesaplandı. Siyah nokta en iyi doğrulama epoch'u. 1D'de epoch 0 başlangıç noktasıdır, seçime katılmadı.}\label{f:egri}\end{figure}
+
+\section{Temiz test performansı}
+Testi kilitten sonra bir kez çalıştırdım. Ana ölçüt makro F1. Yanında doğruluk, dengeli doğruluk, makro kesinlik ve duyarlılık, bire karşı diğerleri makro ROC-AUC ve ECE var (Tablo~\ref{t:test}). Hiçbir koşuda tahmin edilmeyen sınıf olmadı.
+
+\begin{table}[H]\centering\small\caption{Test metrikleri, her koşu ayrı (n = 799). \texttt{sklearn.metrics} ile hesapladım, ECE 10 eşit kutuyla.}\label{t:test}\tab{test}\end{table}
+
+\begin{table}[H]\centering\small\caption{Başlangıç kararlılığı: test makro F1 değerlerinin tohum özeti (ortalama $\pm$ örnek standart sapma).}\label{t:tohum}\tab{tohum}\end{table}
+
+En yüksek makro F1 değerini hiç eğitilmeyen \textbf{1B} verdi (0,992). Onu 1C (0,984 $\pm$ 0,005) ve 1D (0,978 $\pm$ 0,004) izledi, 1A ise 0,361 $\pm$ 0,091'de kaldı. 1C ile 1D arasındaki fark üç tohumda da 1C lehine ama küçük, yaklaşık 5 test görüntüsü. 1A'nın tohumlar arası yayılımı büyük (0,26-0,43). Bu sapmayı sadece 3 değerden hesapladığım için kendisi de belirsiz ve sadece başlangıç ile batch sırası etkisini içeriyor, bölünmenin değişmesinden gelen belirsizliği ölçmüyor.
+
+1B'nin bu kadar iyi olmasının iki nedeni var. Hedef sınıf kümesi önceden 8 ImageNet sınıfına sınırlandığı için bu 1000 sınıflı açık bir arama değil. Ayrıca bu ırkların hepsi ImageNet'te ayrı sınıf olarak var ve iki veri seti benzer kaynaklardan toplandı.
+
+\begin{figure}[H]\centering\includegraphics[width=0.8\linewidth]{karisiklik_matrisleri.png}
+\caption{Ortanca koşuların test karışıklık matrisleri (satır gerçek, sütun tahmin). \texttt{confusion\_matrix} ile hesapladım, CSV hali \texttt{results/karisiklik\_*.csv}.}\label{f:cm}\end{figure}
+
+\textbf{Sınıf bazında.} 1A'nın en büyük hatası beklediğim yerde: 100 samoyed görüntüsünün 47'sini great\_pyrenees olarak tahmin etti. Chihuahua'yı beagle ile, Siamese'i pug ile de çok karıştırdı. Hazır temsilli modellerde ise en sık karışan çift Siamese'ten chihuahua'ya oldu (1C'de 3, 1D'de 4). great\_pyrenees'in 2'si samoyed'e kaydı (Şekil~\ref{f:cm}). Sınıf F1 değerleri \texttt{sinif\_metrikleri.csv} içinde.
+
+\textbf{Güvenilirlik.} 1B en iyi kalibre olan model (ECE 0,008). 1C ve 1D'nin ECE değeri 0,08 civarında ama yönü ilginç: dolu kutuların çoğunda doğruluk ortalama güvenden yüksek, yani bu modeller az güvenli. Yeni fc birkaç epoch eğitilip F1'e göre durdurulduğu için olasılıklar keskinleşmemiş. 1A ise aşırı güvenli: 0,9 üstü güven kutusunda doğruluk sadece 0,56 (Şekil~\ref{f:kal}). ROC-AUC 1B, 1C ve 1D'de 0,9995'in üstünde, yani sıralama neredeyse kusursuz, sorun olasılık ölçeğinde.
+
+\begin{figure}[H]\centering\includegraphics[width=0.55\linewidth]{kalibrasyon.png}
+\caption{Kalibrasyon grafiği. Güven olarak en yüksek sınıf olasılığını aldım, [0, 1] aralığını 10 eşit kutuya bölüp dolu kutularda doğruluğu ortalama güvene karşı çizdim.}\label{f:kal}\end{figure}
+
+\section{Temsil analizi}
+Global ortalama havuzlama çıkışındaki 512 değeri her modelden aynı koşullarda (eval modu, artırma yok) aldım. PCA'yı eğitim özellikleriyle öğrenip testi iki boyuta yansıttım. t-SNE ayarlarını önceden sabitledim (perplexity 30, init pca, tohum 2026). Siluet katsayısı ve uzaklıkları L2 normalizasyonundan sonra asıl 512 boyutlu uzayda hesapladım (Tablo~\ref{t:temsil}).
+
+\begin{table}[H]\centering\small\caption{Test özelliklerinde temsil ölçüleri (ortanca koşular, L2 normalize). Oran = sınıflar arası / sınıf içi ortalama Öklid uzaklığı.}\label{t:temsil}\tab{temsil}\end{table}
+
+1B ve 1C aynı donuk gövdeyi kullandığı için ölçüleri birebir aynı. 1D'nin siluet katsayısı 0,20'den 0,17'ye düştü: ince ayar sınıflar arası uzaklığı biraz, sınıf içi uzaklığı daha çok artırdı. Yani 638 görüntüyle layer4'ü güncellemek ImageNet temsilini daha derli toplu yapmadı. 1A'nın siluet katsayısı negatif ve PCA'nın ilk iki bileşeni varyansın \%71'ini açıklıyor, yani birkaç baskın yöne sıkışmış zayıf bir temsil (Şekil~\ref{f:tsne}). Sınıf merkezlerinin kosinüs benzerliğinde 1C'de en benzer çift samoyed ve great\_pyrenees (0,89). 1A'da bütün merkezler birbirine çok yakın (0,78-0,99) ve en yakın çift yine samoyed ve great\_pyrenees (0,99). Bu, EDA'daki karışma hipotezimi destekliyor.
+
+\begin{figure}[H]\centering\includegraphics[width=0.66\linewidth]{temsil_pca_tsne.png}
+\caption{Test özelliklerinin PCA (eğitimde öğrenildi) ve t-SNE görünümleri. Bu görselleri model seçiminde kullanmadım. Kosinüs matrisleri \texttt{results/temsiller} içinde.}\label{f:tsne}\end{figure}
+
+\section{Açıklanabilirlik}
+Önce ham test tahminlerini kaydettim, maske ve gerçek sınıfı sadece açıklama ve kontrol için kullandım. Kilit dosyasındaki 80 örneği dört modelde de kullandım.
+
+\textbf{Grad-CAM.} Son layer4 bloğunun çıkışında gerçek sınıfın softmax öncesi skorunu hedefledim, 1B'de ilgili ImageNet logitini. Model eval modundaydı, donuk katmanlarda da gradyan aksın diye girdinin gradyanını açtım ve \texttt{no\_grad} kullanmadım. Negatif değerleri sıfırlayıp haritayı 224x224'e büyüttüm. Geçerli piksellerde (sınır = 3 hariç) $E = \sum(H \cdot M) / \sum H$ hesapladım. $H$ pozitif harita, $M$ ön plan maskesi. Odak farkı = $E$ - geçerli alandaki nesne oranı. Sıfır toplamlı harita çıkmadı.
+
+\textbf{Kontroller.} 28x28 pencereyi 28 piksel adımla kaydırıp eğitim kanal ortalamasıyla doldurdum ve gerçek sınıf olasılığındaki düşüşü haritaladım. Haritayı tek başına kanıt saymamak için Grad-CAM ortalaması en yüksek 6 hücreyi (\%9,4 alan) kapatmayı aynı sayıda rastgele hücreyi kapatmakla karşılaştırdım. Son olarak önce sadece hayvanı, sonra sadece arka planı bırakıp diğer alanı ve sınır piksellerini aynı renkle doldurdum.
+
+\begin{table}[H]\centering\small\caption{80 test örneğinde ortalama Grad-CAM odağı ve müdahale sonuçları (ortanca koşular). Kapatma sütunları gerçek sınıf olasılığındaki düşüş, son iki sütun temiz skora göre değişim (\texttt{xai\_olculeri.csv}).}\label{t:xai}\footnotesize\tab{xai}\end{table}
+
+Odak farkı bütün modellerde pozitif, sıralama 1D (0,245) > 1C (0,224) > 1B (0,178) > 1A (0,100) (Tablo~\ref{t:xai}). Grad-CAM'in en yoğun olduğu bölgeyi kapatmak rastgele bölgeyi kapatmaktan dört modelde de çok daha fazla düşüş yarattı (1D'de 0,48'e karşı 0,07). Eşleştirilmiş Wilcoxon testinde bütün p değerleri $10^{-7}$'nin altında. Yani haritaların gösterdiği bölgeler bu örneklerde karar için gerçekten önemli. Sadece arka plan bırakıldığında hazır temsilli modellerde gerçek sınıf olasılığı 0,81-0,84 düşüyor, sadece hayvan bırakıldığında 0,02-0,03 düşüyor. Bu modeller kararı büyük ölçüde hayvandan veriyor. İnce ayarlı model hayvana en çok odaklanan model, ama bu daha iyi sınıflandırma anlamına gelmiyor.
+
+\begin{figure}[H]\centering\includegraphics[width=0.78\linewidth]{gradcam_ornekler.png}
+\caption{Her ırktan bir örnekte dört modelin Grad-CAM haritaları. Başlıkta tahminin doğruluğu, $E$ ve güven var. great\_pyrenees\_194 bana göre golden retriever'a benziyor, etiket hatası olabilir.}\label{f:cam}\end{figure}
+
+\textbf{Ara katmanlar.} layer1 çıkışları (56x56) kenar, doku ve tüy çizgilerini gösteriyor, hayvanın konturu ve arka plan desenleri birlikte görülüyor. layer2'de (28x28) aktivasyonlar daha seyrek ve parçalı. layer4'te (7x7) uzamsal ayrıntı neredeyse kalmıyor, her kanal belli bir bölgede toplanıyor (Ek Şekil~\ref{f:ara}). Derinleştikçe konum bilgisi azalıyor ve seçicilik artıyor. Grad-CAM haritalarının kaba olmasının nedeni de 7x7 ızgaradan büyütülmeleri.
+
+\section{Kararlılık ve dayanıklılık}
+Altı bozulma ailesini iki düzeyde aynı 80 örneğe uyguladım: Gauss gürültüsü ($\sigma$ = 0,03 ve 0,08), Gauss bulanıklığı (3x3, $\sigma$ = 0,8 ve 7x7, $\sigma$ = 1,6), parlaklık (x0,8 ve x1,2), kontrast (kare ortalamasından sapma x0,8 ve x1,2), döndürme ($\pm 15^\circ$, boşluk kanal ortalamasıyla) ve kapanma (alanın \%10 ve \%20'si kadar kare). Her bozulmayı temiz 224x224 görüntüye tek başına, standartlaştırmadan önce uyguladım. Rastgele olanları tohum 2026 ile ürettim ve bütün modeller aynı girdiyi gördü. Parametreler \texttt{bozulma\_parametreleri.csv} içinde.
+
+\begin{table}[H]\centering\small\caption{Temiz alt kümeye göre makro F1 düşüşü (yüzde puan, temiz - bozuk). Pozitif değer kayıptır. Sağdaki sütunlar üç tohumun ortalaması.}\label{t:boz}\tab{bozulma}\end{table}
+
+Parlaklık ve kontrast değişiklikleri 1B, 1C ve 1D'yi hiç etkilemedi. En büyük kayıp \%20 kapanmada: 1B 5,0, 1C 11,4, 1D 11,7 yüzde puan. Güçlü gürültü ve 7x7 bulanıklık 2,5-6 puan düşürdü. 1D gürültüye ve kapanmaya 1C'den biraz daha hassas (üç tohum ortalamasında kapanmada 14,8'e karşı 12,6). 1B hepsinde en dayanıklı model. 1A'nın temiz başarısı zaten düşük (0,34) ve bazı düşüşler negatif çıktı. 80 örnekte bir tahmin yaklaşık 1,25 puan ettiği için bu değerleri rastgele oynama sayıyorum, gerçek bir iyileşme değil.
+
+\section{Hesaplama maliyeti}
+Ölçümleri 2 çekirdekli bir Intel Xeon CPU'da (2,1 GHz), float32 ile yaptım, GPU kullanmadım. Gecikmeyi batch 1 ile, 10 ısınma geçişinden sonra 100 tekrarla ölçtüm. Belleği her model için ayrı başlatılan bir süreçte en yüksek bellek (VmHWM) olarak okudum.
+
+\begin{table}[H]\centering\small\caption{Eğitim süresi (üç tohum ortalaması), gecikme, bellek ve model boyutu (\texttt{maliyet.csv}). Eğitim belleği batch 32 ile kütüphaneler yüklendikten sonraki artıştır.}\label{t:mal}\footnotesize\tab{maliyet}\end{table}
+
+Mimari aynı olduğu için dört modelin çıkarım maliyeti pratikte eşit (yaklaşık 22-23 ms/örnek). Fark eğitimde: 1A ortalama 10,6 dakika ve 1,13 GB ek bellek istedi. 1C 3,0 dakikada bitti. 1D 2,5 dakika ek süre ve 0,36 GB ek bellek istedi (1C dahil toplam 5,5 dakika).
+
+\section{Bilimsel yorum ve ince ayar kararı}
+\textbf{Hata örnekleri.} 1D'nin bütün testteki en emin iki yanlışına ve aynı ırklardan en emin iki doğrusuna baktım (Şekil~\ref{f:hata}). chihuahua\_196 uzun tüylü bir chihuahua, 1B, 1C ve 1D üçü de pomeranian dedi. Grad-CAM üçünde de yüze odaklanmış, yani model yanlış yere bakmıyor, ırkı karıştırıyor. Siamese\_224'te kedi uzakta ve kıvrılmış yatıyor. 1C ve 1D chihuahua dedi, 1B doğru buldu. Sadece hayvan bırakıldığında bile 1C ve 1D'de gerçek sınıf olasılığı 0,64-0,66'da kalıyor, yani hata arka plandan değil hayvanın görünümünden geliyor. Doğru örneklerde güven 0,999 ve bölge kapatma olasılığı neredeyse değiştirmiyor. Yanlış örneklerde güven 0,84-0,85'te kalıyor, yani model kararsız.
+
+\begin{figure}[H]\centering\includegraphics[width=0.85\linewidth]{hata_ornekleri_gradcam.png}
+\caption{1D ortanca koşusunun en emin iki doğru (üst) ve iki yanlış (alt) test tahmininde dört modelin Grad-CAM haritası. Örnekleri test tahminlerinden sonra seçtim, ana XAI tablosuna katmadım. Kapatma haritaları \texttt{figures/hata\_ornekleri\_kapatma.png}.}\label{f:hata}\end{figure}
+
+\textbf{İnce ayarın getirisi.} Bu veri ve bu bütçeyle layer4'ü açmanın (1D) getirisi yok. 1C'ye göre test makro F1 değeri 0,006 düştü, ECE aynı kaldı, siluet katsayısı azaldı ve gürültü ile kapanmaya karşı biraz daha hassaslaştı. Buna karşılık 2,5 dakika ek eğitim, 0,36 GB eğitim belleği ve parametrelerin \%75'ini güncelleme maliyeti var. Tek kazanım Grad-CAM odağının biraz artması (0,224'ten 0,245'e). 638 görüntüde 8,4 milyon parametreyi açmak aşırı uyuma gidiyor, bu yüzden ben 1C'yi tercih ederim. Sınıflar ImageNet'te zaten olduğu için 1B daha da iyi, ama bu sonuç ImageNet'te olmayan yeni sınıflara genellenemez.
+
+\begin{table}[H]\centering\small\caption{Sonuç tablosu. Makro F1 ve ECE üç tohumun test değerleri, odak farkı ortanca koşuda 80 örneğin ortalaması, gecikme CPU'da batch 1 medyanı.}\label{t:sonuc}\tab{sonuc}\end{table}
+
+\section{Sınırlılıklar}\label{s:sinir}
+\begin{itemize}
+\item Belirsizliği sadece 3 tohumla ölçtüm. Veri bölünmesinden gelen belirsizlik bu sapmaya dahil değil.
+\item Doğrulama kümesi 160 görüntü. F1 ile erken durdurma kaba kaldı, 1D'de iki tohumda en iyi epoch 1 seçildi. 5 epoch'luk sabır sıfırdan eğitim (1A) için kısa.
+\item XAI ve bozulma analizleri 80 örnekle yapıldı, bir örnek yaklaşık 1,25 puan ediyor.
+\item ImageNet ile Oxford-IIIT Pet görüntüleri arasındaki olası örtüşmeyi kontrol edemedim. 1B, 1C ve 1D sonuçları bu yüzden iyimser olabilir.
+\item Bazı test görüntülerinde etiket hatası olabilir (örneğin great\_pyrenees\_194). Hazır modeller arasındaki küçük farklar bu tür örneklerden etkileniyor.
+\item Bütün ölçümler CPU'da alındı, GPU gecikmesi ve belleği farklı olur.
+\end{itemize}
+
+\section*{Kaynakça}
+\begin{enumerate}[leftmargin=1.5em]
+\item He, K., Zhang, X., Ren, S., Sun, J. (2016). Deep Residual Learning for Image Recognition. CVPR.
+\item Parkhi, O. M., Vedaldi, A., Zisserman, A., Jawahar, C. V. (2012). Cats and Dogs. CVPR.
+\item Selvaraju, R. R. ve ark. (2017). Grad-CAM: Visual Explanations from Deep Networks via Gradient-based Localization. ICCV.
+\item Zeiler, M. D., Fergus, R. (2014). Visualizing and Understanding Convolutional Networks. ECCV.
+\item Guo, C., Pleiss, G., Sun, Y., Weinberger, K. Q. (2017). On Calibration of Modern Neural Networks. ICML.
+\end{enumerate}
+Veri: \url{https://www.robots.ox.ac.uk/~vgg/data/pets/}. Hazır ağırlık: TorchVision \texttt{ResNet18\_Weights}, \texttt{IMAGENET1K\_V1}. Bölünme ve kopya tarama kodunu ders kapsamında paylaşılan \texttt{Veri\_Sizintisi\_Kontrol.ipynb} defterinden uyarlayarak \texttt{src/veri.py} içine aldım. Diğer kodu kendim yazdım.
+
+\appendix
+\section*{Ek}
+\begin{figure}[H]\centering\includegraphics[width=0.72\linewidth]{ara_katmanlar.png}
+\caption{1D ortanca koşusunda, kilit dosyasında seçilen iki örnek için layer1, layer2 ve layer4 çıkışlarının ilk dört kanalı.}\label{f:ara}\end{figure}
+
+\begin{figure}[H]\centering\includegraphics[width=0.8\linewidth]{kapatma_ornekler.png}
+\caption{28x28 bölge kapatma haritaları. Kırmızı hücre kapatıldığında gerçek sınıf olasılığı düşen, mavi hücre artan bölge.}\end{figure}
+
+\begin{figure}[H]\centering\includegraphics[width=0.75\linewidth]{bozulma_kaybi.png}
+\caption{Tablo~\ref{t:boz}'deki ortanca koşu düşüşlerinin çubuk grafiği.}\end{figure}
+\end{document}
