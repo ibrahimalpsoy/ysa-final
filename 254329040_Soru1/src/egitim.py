@@ -69,12 +69,11 @@ def egit(deney, tohum, veri, kayit_klasoru=MODEL_TAM, yazdir=True):
         tah = logit.argmax(1)
         return kayip, f1_score(yva, tah, average="macro"), (tah == yva).float().mean().item()
 
-    if deney == "1D":   # başlangıç noktası (1C'nin en iyisi) epoch 0 olarak kaydedilir
+    if deney == "1D":   # başlangıç noktası (1C'nin en iyisi) sadece bilgi için epoch 0 olarak kaydedilir
         vk, vf, va = dogrula()
         kayitlar.append(dict(deney=deney, tohum=tohum, epoch=0, train_loss=np.nan, train_f1=np.nan,
                              val_loss=vk, val_f1=vf, val_acc=va, sure_sn=0.0))
-        en_iyi, en_iyi_epoch = vf, 0
-        torch.save(model.state_dict(), yol)
+        # seçim yalnız 1D'nin kendi epoch'ları (1..25) arasından yapılır, bkz. results/degisiklik_gunlugu.md
 
     baslangic = time.time()
     for epoch in range(1, MAX_EPOCH + 1):

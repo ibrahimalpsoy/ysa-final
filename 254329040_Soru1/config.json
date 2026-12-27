@@ -1,0 +1,108 @@
+{
+  "veri": {
+    "kaynak": "https://www.robots.ox.ac.uk/~vgg/data/pets/",
+    "irklar": [
+      "Persian",
+      "Siamese",
+      "beagle",
+      "chihuahua",
+      "pug",
+      "samoyed",
+      "pomeranian",
+      "great_pyrenees"
+    ],
+    "imagenet_indeks": [
+      283,
+      284,
+      162,
+      151,
+      254,
+      258,
+      259,
+      257
+    ],
+    "bolunme_tohumu": 2026,
+    "dogrulama_irk_basina": 20,
+    "haric": {
+      "Persian_259": "test, ön plan boş",
+      "great_pyrenees_173": "eğitim, great_pyrenees_89 ile aynı fotoğraf"
+    },
+    "sayilar": {
+      "egitim": 638,
+      "dogrulama": 160,
+      "test": 799
+    },
+    "bolunme_dosyasi": "results/split.csv"
+  },
+  "on_isleme": {
+    "kisa_kenar": 256,
+    "kirpma": 224,
+    "egitim_artirma": "yatay çevirme p=0.5",
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ],
+    "maske": "aynı geometri, en yakın komşu"
+  },
+  "deneyler": {
+    "1A": {
+      "agirlik": null,
+      "guncellenen": "tüm ağ",
+      "lr": 0.001
+    },
+    "1B": {
+      "agirlik": "ResNet18_Weights.IMAGENET1K_V1",
+      "guncellenen": "yok",
+      "cikis": "8 ImageNet logiti + softmax"
+    },
+    "1C": {
+      "agirlik": "ResNet18_Weights.IMAGENET1K_V1",
+      "guncellenen": "yeni Linear(512,8)",
+      "lr": 0.001
+    },
+    "1D": {
+      "baslangic": "aynı tohumdaki 1C en iyi kaydı",
+      "guncellenen": "layer4 + fc",
+      "lr_govde": 1e-05,
+      "lr_fc": 0.0001
+    }
+  },
+  "egitim": {
+    "kayip": "çapraz entropi",
+    "optimizer": "AdamW",
+    "batch": 32,
+    "agirlik_curumesi": 0.0001,
+    "max_epoch": 25,
+    "durdurma": "doğrulama makro F1 5 epoch iyileşmezse",
+    "secim": "en iyi doğrulama makro F1",
+    "tohumlar": [
+      42,
+      123,
+      2026
+    ]
+  },
+  "degerlendirme": {
+    "ana_olcut": "makro F1",
+    "ece_kutu": 10,
+    "xai_ornek": "her ırktan 10 test (tohum 2026)",
+    "xai_bozulma_kosusu": "doğrulama makro F1 ortanca olan tohum",
+    "kilit_dosyasi": "results/config_locked.json"
+  },
+  "surumler": {
+    "python": "3.13.18",
+    "torch": "2.16.0+cu132",
+    "torchvision": "0.29.2+cu132",
+    "numpy": "2.5.3",
+    "scikit-learn": "1.9.1",
+    "pandas": "3.0.5",
+    "matplotlib": "3.11.2",
+    "scipy": "1.18.1",
+    "pillow": "13.0.0"
+  }
+}

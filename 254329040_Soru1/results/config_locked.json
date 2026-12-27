@@ -1,0 +1,205 @@
+{
+  "tarih": "2026-12-27T11:31:32",
+  "ortanca_kosu": {
+    "1A": 123,
+    "1C": 2026,
+    "1D": 2026
+  },
+  "en_iyi_epochlar": {
+    "1A_s42": 3,
+    "1A_s123": 11,
+    "1A_s2026": 24,
+    "1C_s42": 6,
+    "1C_s123": 3,
+    "1C_s2026": 8,
+    "1D_s42": 1,
+    "1D_s123": 1,
+    "1D_s2026": 6
+  },
+  "agirlik_sha256": {
+    "1A_s123.pt": "cd9eb46bee9f5ea7de8b0a288c464979095062e5d4757ec327dd66442c2f4250",
+    "1A_s2026.pt": "e1e2c156f6119ac3e1b5a36612303bd544257b9fcc9d835561427c06a3d8b383",
+    "1A_s42.pt": "16e4e095d434e35d7ae1eab8644f7934928de2fbb06b487170d85b7af33ef1bd",
+    "1C_s123.pt": "fd8d074c119e09502f72955ba23740366fbe1ae191956fbc24931022bb4f8c40",
+    "1C_s2026.pt": "ce887c926145e38ac15b73f6e8d1cec06e90b466d472890edf74b53f2d089a25",
+    "1C_s42.pt": "9a78ebe456f62be12b7de782143c3623e2eafde7baba85756e73fb95e9002e3c",
+    "1D_s123.pt": "f1d1beecef725b9f896403c377044eef70871ecc9ff92ba23f4b15e8306d9560",
+    "1D_s2026.pt": "ffa9e377587cf591a1f3c332ca0623fa7617977376fe36c8831d1d887109e6cc",
+    "1D_s42.pt": "9f03e380d6ee3c95abc4c3281baf47253174fc75d7bcff2c46442ee42b01e328"
+  },
+  "hazir_agirlik": "torchvision ResNet18_Weights.IMAGENET1K_V1",
+  "xai_ornekleri": [
+    "Persian_22",
+    "Persian_99",
+    "Persian_262",
+    "Persian_6",
+    "Persian_76",
+    "Persian_32",
+    "Persian_239",
+    "Persian_43",
+    "Persian_34",
+    "Persian_63",
+    "Siamese_69",
+    "Siamese_59",
+    "Siamese_26",
+    "Siamese_233",
+    "Siamese_75",
+    "Siamese_9",
+    "Siamese_88",
+    "Siamese_60",
+    "Siamese_228",
+    "Siamese_95",
+    "beagle_32",
+    "beagle_83",
+    "beagle_53",
+    "beagle_27",
+    "beagle_46",
+    "beagle_204",
+    "beagle_80",
+    "beagle_67",
+    "beagle_19",
+    "beagle_20",
+    "chihuahua_26",
+    "chihuahua_44",
+    "chihuahua_8",
+    "chihuahua_93",
+    "chihuahua_56",
+    "chihuahua_9",
+    "chihuahua_90",
+    "chihuahua_33",
+    "chihuahua_64",
+    "chihuahua_85",
+    "pug_42",
+    "pug_94",
+    "pug_68",
+    "pug_198",
+    "pug_1",
+    "pug_97",
+    "pug_31",
+    "pug_35",
+    "pug_43",
+    "pug_82",
+    "samoyed_40",
+    "samoyed_21",
+    "samoyed_192",
+    "samoyed_41",
+    "samoyed_24",
+    "samoyed_70",
+    "samoyed_48",
+    "samoyed_91",
+    "samoyed_63",
+    "samoyed_56",
+    "pomeranian_1",
+    "pomeranian_85",
+    "pomeranian_38",
+    "pomeranian_78",
+    "pomeranian_98",
+    "pomeranian_43",
+    "pomeranian_86",
+    "pomeranian_76",
+    "pomeranian_192",
+    "pomeranian_54",
+    "great_pyrenees_194",
+    "great_pyrenees_6",
+    "great_pyrenees_39",
+    "great_pyrenees_42",
+    "great_pyrenees_63",
+    "great_pyrenees_72",
+    "great_pyrenees_68",
+    "great_pyrenees_36",
+    "great_pyrenees_3",
+    "great_pyrenees_71"
+  ],
+  "ara_katman_ornekleri": [
+    "Siamese_26",
+    "beagle_27"
+  ],
+  "egitim_kanal_ortalamasi": [
+    0.503191,
+    0.464872,
+    0.415542
+  ],
+  "bozulmalar": [
+    {
+      "tur": "gauss_gurultu",
+      "duzey": 0.03,
+      "ad": "gauss_gurultu_0.03"
+    },
+    {
+      "tur": "gauss_gurultu",
+      "duzey": 0.08,
+      "ad": "gauss_gurultu_0.08"
+    },
+    {
+      "tur": "bulaniklik",
+      "duzey": [
+        3,
+        0.8
+      ],
+      "ad": "bulaniklik_3x3_s0.8"
+    },
+    {
+      "tur": "bulaniklik",
+      "duzey": [
+        7,
+        1.6
+      ],
+      "ad": "bulaniklik_7x7_s1.6"
+    },
+    {
+      "tur": "parlaklik",
+      "duzey": 0.8,
+      "ad": "parlaklik_0.8"
+    },
+    {
+      "tur": "parlaklik",
+      "duzey": 1.2,
+      "ad": "parlaklik_1.2"
+    },
+    {
+      "tur": "kontrast",
+      "duzey": 0.8,
+      "ad": "kontrast_0.8"
+    },
+    {
+      "tur": "kontrast",
+      "duzey": 1.2,
+      "ad": "kontrast_1.2"
+    },
+    {
+      "tur": "dondurme",
+      "duzey": -15,
+      "ad": "dondurme_-15"
+    },
+    {
+      "tur": "dondurme",
+      "duzey": 15,
+      "ad": "dondurme_15"
+    },
+    {
+      "tur": "kapanma",
+      "duzey": 0.1,
+      "ad": "kapanma_0.1"
+    },
+    {
+      "tur": "kapanma",
+      "duzey": 0.2,
+      "ad": "kapanma_0.2"
+    }
+  ],
+  "bozulma_tohumu": 2026,
+  "ece_kutu": 10,
+  "ana_olcut": "test makro F1",
+  "kapatma": {
+    "pencere": 28,
+    "adim": 28,
+    "dolgu": "egitim kanal ortalamasi"
+  },
+  "aciklama_kontrolu": "Grad-CAM ortalaması en yüksek 6 hücre (%9,4 alan) ile rastgele 6 hücre kapatılır",
+  "tsne": {
+    "perplexity": 30,
+    "init": "pca",
+    "random_state": 2026
+  },
+  "pca": "egitim ozellikleriyle ogrenilir"
+}

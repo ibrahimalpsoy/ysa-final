@@ -30,7 +30,7 @@ def uygula(x01, tur, duzey, dolgu, tohum=2026):
         return (x01 + gurultu).clamp(0, 1), {"std": duzey}
     if tur == "bulaniklik":
         k, s = duzey
-        return TF.gaussian_blur(x01, [k, k], [s, s]), {"kernel": k, "sigma": s}
+        return TF.gaussian_blur(x01, [k, k], [s, s]).clamp(0, 1), {"kernel": k, "sigma": s}
     if tur == "parlaklik":
         return (x01 * duzey).clamp(0, 1), {"carpan": duzey}
     if tur == "kontrast":

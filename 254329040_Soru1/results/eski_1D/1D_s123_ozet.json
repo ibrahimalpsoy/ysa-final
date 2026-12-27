@@ -1,0 +1,14 @@
+{
+  "deney": "1D",
+  "tohum": 123,
+  "en_iyi_epoch": 0,
+  "en_iyi_val_f1": 0.9630168756023311,
+  "calisan_epoch": 5,
+  "egitim_sn": 96.97755289077759,
+  "dondurma_kontrolu": {
+    "conv1.weight": true,
+    "bn1.running_mean": true,
+    "layer3.1.bn2.running_mean": true,
+    "layer4.1.bn2.running_mean": false
+  }
+}
