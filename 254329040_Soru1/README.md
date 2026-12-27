@@ -44,7 +44,9 @@ jupyter nbconvert --to notebook --execute main.ipynb   # ya da defteri açıp s�
 |---|---|
 | `src/` | `veri.py` (indirme, bölünme, kopya denetimi, hazırlama), `modeller.py`, `egitim.py`, `degerlendirme.py`, `xai.py`, `bozulma.py`, `mimari.py`, `eda.py`, `deney.py`, `sekiller.py` |
 | `config.json` | Veri ayrımı, ön işleme, deney ve eğitim ayarları, sürümler |
-| `results/split.csv` | Nihai bölünme (kimlik, ırk, sınıf kodu, grup, maske yolu). İlk liste `split_initial.csv`, çıkarılanlar `haric_tutulanlar.csv`, kopya adayları `kopya_adaylari.csv` |
+| `results/split.csv` | Nihai bölünme (kimlik, ırk, sınıf kodu, grup, maske yolu). İlk liste `split_initial.csv`, çıkarılanlar `haric_tutulanlar.csv`, kopya adayları `kopya_adaylari.csv`, gözle kontrol `figures/kopya_dogrulama.png` |
+| `results/veri_sha256.csv` | Kullanılan her görüntü ve trimap dosyasının SHA-256 özeti (veri kaydı). Defter, yeniden indirilen veriyi bununla karşılaştırıyor |
+| `results/model_ozetleri.txt` | Dört deneyin katman yapısı ve blok bazında toplam / eğitilebilir parametre sayıları |
 | `results/config_locked.json` | Testten önce kilitlenen seçimler, ortanca koşular, ağırlık SHA-256 özetleri, XAI örnekleri, bozulma planı |
 | `results/degisiklik_gunlugu.md` | Testten önce yaptığım tek değişiklik (1D seçim kuralı), ilk koşular `results/eski_1D/` |
 | `results/egitim_kayitlari/` | Her koşunun epoch kayıtları ve özetleri (dondurma kontrolü dahil) |

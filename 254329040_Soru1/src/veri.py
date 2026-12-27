@@ -148,3 +148,27 @@ def hazirla(uint8_batch, cevir=None):
     if cevir is not None and cevir.any():
         x[cevir] = x[cevir].flip(-1)
     return normalle(x)
+
+
+# ---------- Veri kaydı ----------
+def dosya_ozeti(yol):
+    return hashlib.sha256(Path(yol).read_bytes()).hexdigest()
+
+
+def veri_ozeti_yaz(kayitlar, kok=VERI, yol=None):
+    """Kullanılan her görüntü ve trimap dosyasının SHA-256 özeti. Veriyi başka yerden indiren biri aynı dosyaları kullandığını bununla kontrol edebilir."""
+    yol = yol or (SONUC / "veri_sha256.csv")
+    satir = [dict(id=r["id"], resim_sha256=dosya_ozeti(kok / "images" / f"{r['id']}.jpg"),
+                  trimap_sha256=dosya_ozeti(kok / r["mask"])) for r in kayitlar]
+    csv_yaz(yol, satir)
+    return yol
+
+
+def veri_ozeti_kontrol(kok=VERI, yol=None):
+    import pandas as pd
+    yol = yol or (SONUC / "veri_sha256.csv")
+    ref = pd.read_csv(yol)
+    farkli = [r.id for r in ref.itertuples()
+              if dosya_ozeti(kok / "images" / f"{r.id}.jpg") != r.resim_sha256
+              or dosya_ozeti(kok / "annotations" / "trimaps" / f"{r.id}.png") != r.trimap_sha256]
+    return len(ref), farkli
