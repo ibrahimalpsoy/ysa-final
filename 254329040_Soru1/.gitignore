@@ -6,3 +6,11 @@ __pycache__/
 egitim_log.txt
 build_nb.py
 yorumlar.json
+nb_log.txt
+rapor/sekiller/
+rapor/*.aux
+rapor/*.log
+rapor/*.out
+rapor/log.txt
+rapor/rapor.pdf
+results/_*

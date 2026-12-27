@@ -194,34 +194,56 @@ def xai_calis(veri, kilit, split_df):
         t = kilit["ortanca_kosu"].get(d, 0)
         m = model_yukle(d, t)
         for kim in kilit["xai_ornekleri"]:
-            k = onb_id[kim]
-            x01 = veri["tum_resim"][k:k + 1].float() / 255.0
-            tri = veri["tum_maske"][k].numpy()
-            c = int(etiket[kim])
-            cam, skor = X.gradcam(m, d, x01, c)
-            E, oran, fark = X.odak(cam, tri)
-            kap, temiz = X.kapatma_haritasi(m, x01, c, dolgu)
-            # açıklama kontrolü: Grad-CAM ortalaması en yüksek 6 hücre ve rastgele 6 hücre
-            hucre_cam = cam.reshape(8, 28, 8, 28).mean(axis=(1, 3)).flatten()
-            ust6 = [divmod(int(h), 8) for h in np.argsort(-hucre_cam)[:6]]
-            rst6 = [divmod(int(h), 8) for h in rastgele_hucreler[kim]]
-            p_ust = X.sinif_olasiligi(m, X.hucre_kapat(x01, ust6, dolgu), c)[0]
-            p_rst = X.sinif_olasiligi(m, X.hucre_kapat(x01, rst6, dolgu), c)[0]
-            hayvan, arka = X.nesne_arka(x01, tri, dolgu)
-            ph, pa = X.sinif_olasiligi(m, torch.cat([hayvan, arka]), c)
-            olas_tum = D.olasiliklar_01(m, x01)[0]
-            satir.append(dict(id=kim, deney=d, tohum=t, gercek=c, tahmin=int(olas_tum.argmax()), guven=float(olas_tum.max()),
-                              p_gercek=float(temiz), cam_toplam=float(cam.sum()), E=E, nesne_orani=oran, odak_farki=fark,
-                              kapatma_max_dusus=float(kap.max()), kapatma_ort_dusus=float(kap.mean()),
-                              dusus_cam6=float(temiz - p_ust), dusus_rastgele6=float(temiz - p_rst),
-                              p_sadece_hayvan=float(ph), p_sadece_arka=float(pa),
-                              degisim_hayvan=float(ph - temiz), degisim_arka=float(pa - temiz)))
-            haritalar[f"{d}|{kim}|cam"] = cam.astype(np.float16)
-            haritalar[f"{d}|{kim}|kap"] = kap.astype(np.float32)
+            s_, h_ = tek_ornek_xai(m, d, t, kim, veri, onb_id, etiket, dolgu, rastgele_hucreler[kim])
+            satir.append(s_); haritalar.update(h_)
     df = pd.DataFrame(satir)
     df.to_csv(yol, index=False)
     np.savez_compressed(SONUC / "xai_haritalar.npz", **haritalar)
     return df, np.load(SONUC / "xai_haritalar.npz", allow_pickle=True)
+
+
+def tek_ornek_xai(m, d, t, kim, veri, onb_id, etiket, dolgu, rastgele):
+    k = onb_id[kim]
+    x01 = veri["tum_resim"][k:k + 1].float() / 255.0
+    tri = veri["tum_maske"][k].numpy()
+    c = int(etiket[kim])
+    cam, skor = X.gradcam(m, d, x01, c)
+    E, oran, fark = X.odak(cam, tri)
+    kap, temiz = X.kapatma_haritasi(m, x01, c, dolgu)
+    # açıklama kontrolü: Grad-CAM ortalaması en yüksek 6 hücre ve rastgele 6 hücre
+    hucre_cam = cam.reshape(8, 28, 8, 28).mean(axis=(1, 3)).flatten()
+    ust6 = [divmod(int(h), 8) for h in np.argsort(-hucre_cam)[:6]]
+    rst6 = [divmod(int(h), 8) for h in rastgele]
+    p_ust = X.sinif_olasiligi(m, X.hucre_kapat(x01, ust6, dolgu), c)[0]
+    p_rst = X.sinif_olasiligi(m, X.hucre_kapat(x01, rst6, dolgu), c)[0]
+    hayvan, arka = X.nesne_arka(x01, tri, dolgu)
+    ph, pa = X.sinif_olasiligi(m, torch.cat([hayvan, arka]), c)
+    olas_tum = D.olasiliklar_01(m, x01)[0]
+    satir = dict(id=kim, deney=d, tohum=t, gercek=c, tahmin=int(olas_tum.argmax()), guven=float(olas_tum.max()),
+                 p_gercek=float(temiz), cam_toplam=float(cam.sum()), E=E, nesne_orani=oran, odak_farki=fark,
+                 kapatma_max_dusus=float(kap.max()), kapatma_ort_dusus=float(kap.mean()),
+                 dusus_cam6=float(temiz - p_ust), dusus_rastgele6=float(temiz - p_rst),
+                 p_sadece_hayvan=float(ph), p_sadece_arka=float(pa),
+                 degisim_hayvan=float(ph - temiz), degisim_arka=float(pa - temiz))
+    return satir, {f"{d}|{kim}|cam": cam.astype(np.float16), f"{d}|{kim}|kap": kap.astype(np.float32)}
+
+
+def ek_xai(veri, kilit, split_df, idler):
+    """Hata analizi için sonradan seçilen örnekler (ana XAI ölçümlerine katılmaz)."""
+    onb_id = {i: k for k, i in enumerate(veri["tum_id"])}
+    dolgu = torch.tensor(kilit["egitim_kanal_ortalamasi"]).view(1, 3, 1, 1)
+    etiket = dict(zip(split_df.id, split_df.label))
+    rng = np.random.default_rng(ORNEK_TOHUMU)
+    satir, haritalar = [], {}
+    for d in DENEYLER:
+        t = kilit["ortanca_kosu"].get(d, 0)
+        m = model_yukle(d, t)
+        for kim in idler:
+            s_, h_ = tek_ornek_xai(m, d, t, kim, veri, onb_id, etiket, dolgu, rng.choice(64, 6, replace=False))
+            satir.append(s_); haritalar.update(h_)
+    df = pd.DataFrame(satir)
+    df.to_csv(SONUC / "hata_ornekleri_xai.csv", index=False)
+    return df, haritalar
 
 
 # ---------------- Bozulma ----------------
@@ -258,21 +280,27 @@ def bozulma_calis(veri, kilit, split_df):
 
 # ---------------- Maliyet ----------------
 OLCUM_KODU = r'''
-import sys, time, json, os, resource, torch
+import sys, time, json, os, torch
+def hwm():
+    for l in open("/proc/self/status"):
+        if l.startswith("VmHWM"): return int(l.split()[1]) / 1024
+def rss():
+    for l in open("/proc/self/status"):
+        if l.startswith("VmRSS"): return int(l.split()[1]) / 1024
 sys.path.insert(0, sys.argv[1])
 torch.set_num_threads(2)
 from src.modeller import model_kur
 d, mod = sys.argv[2], sys.argv[3]
 m = model_kur(d, 0)
 x = torch.randn(32 if mod == "egitim" else 1, 3, 224, 224)
-taban = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+taban = rss()
 if mod == "egitim":
     m.train() if d == "1A" else m.eval()
     if d == "1D": m.layer4.train()
     opt = torch.optim.AdamW([p for p in m.parameters() if p.requires_grad], lr=1e-4)
     for _ in range(3):
         opt.zero_grad(); torch.nn.functional.cross_entropy(m(x), torch.zeros(32, dtype=torch.long)).backward(); opt.step()
-    print(json.dumps({"tepe_mb": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, "taban_mb": taban / 1024}))
+    print(json.dumps({"tepe_mb": hwm(), "taban_mb": taban}))
 else:
     m.eval(); sureler = []
     with torch.no_grad():
@@ -280,7 +308,7 @@ else:
         for _ in range(100):
             t0 = time.perf_counter(); m(x); sureler.append((time.perf_counter() - t0) * 1000)
     sureler.sort()
-    print(json.dumps({"medyan_ms": sureler[50], "p95_ms": sureler[94], "tepe_mb": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, "taban_mb": taban / 1024}))
+    print(json.dumps({"medyan_ms": sureler[50], "p95_ms": sureler[94], "tepe_mb": hwm(), "taban_mb": taban}))
 '''
 
 
@@ -301,14 +329,13 @@ def maliyet_olc():
         boyut = os.path.getsize(tmp) / 2**20
         tmp.unlink()
         g = ozet[ozet.deney == d]
-        dk = g.egitim_dk.values if len(g) else np.array([np.nan])
-        if d == "1D":
-            dk_toplam = dk + ozet[ozet.deney == "1C"].egitim_dk.values
-        else:
-            dk_toplam = dk
-        satir.append(dict(deney=d, egitim_dk_ort=np.nanmean(dk), egitim_dk_toplam_ort=np.nanmean(dk_toplam),
+        dk = g.egitim_dk.values if len(g) else None
+        dk_toplam = dk + ozet[ozet.deney == "1C"].egitim_dk.values if d == "1D" else dk
+        satir.append(dict(deney=d, egitim_dk_ort=dk.mean() if dk is not None else np.nan,
+                          egitim_dk_toplam_ort=dk_toplam.mean() if dk is not None else np.nan,
                           gecikme_medyan_ms=cik["medyan_ms"], gecikme_p95_ms=cik["p95_ms"],
-                          cikarim_tepe_bellek_mb=cik["tepe_mb"], egitim_tepe_bellek_mb=egt.get("tepe_mb", np.nan),
+                          cikarim_tepe_bellek_mb=cik["tepe_mb"], cikarim_artis_mb=cik["tepe_mb"] - cik["taban_mb"],
+                          egitim_tepe_bellek_mb=egt.get("tepe_mb", np.nan), egitim_artis_mb=egt.get("tepe_mb", np.nan) - egt.get("taban_mb", np.nan),
                           model_boyutu_mb=boyut))
     kod.unlink()
     df = pd.DataFrame(satir)

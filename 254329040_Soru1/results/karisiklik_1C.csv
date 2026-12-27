@@ -1,0 +1,9 @@
+,Persian,Siamese,beagle,chihuahua,pug,samoyed,pomeranian,great_pyrenees
+Persian,98,1,0,0,0,0,0,0
+Siamese,0,97,0,3,0,0,0,0
+beagle,0,0,100,0,0,0,0,0
+chihuahua,0,0,1,98,0,0,1,0
+pug,0,0,0,0,100,0,0,0
+samoyed,0,0,0,0,0,100,0,0
+pomeranian,1,0,0,0,0,1,98,0
+great_pyrenees,0,0,0,0,0,2,0,98

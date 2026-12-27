@@ -5,7 +5,7 @@ import matplotlib.pyplot as plt
 
 from .ayarlar import SEKIL, IRKLAR, TOHUMLAR
 
-plt.rcParams.update({"font.size": 11, "figure.dpi": 110})
+plt.rcParams.update({"font.size": 11, "figure.dpi": 72})
 RENK = {"1A": "#4C72B0", "1B": "#8172B2", "1C": "#55A868", "1D": "#C44E52"}
 KISA = ["Pers", "Siam", "beag", "chih", "pug", "samo", "pome", "pyre"]
 
